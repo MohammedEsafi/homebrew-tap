@@ -36,13 +36,16 @@ jobs:
             exit 1
           fi
           current="$(sed -n 's/^  version "\(.*\)"$/\1/p' "$CASK")"
-          if [ "$version" = "$current" ]; then
+          current_sha="$(sed -n 's/^  sha256 "\(.*\)"$/\1/p' "$CASK")"
+
+          gh release download "$tag" --repo "$SOURCE" --pattern "Tunnels-$tag.zip" --output app.zip
+          sha="$(sha256sum app.zip | cut -d' ' -f1)"
+          # A release redone under the same version has a new checksum.
+          if [ "$version" = "$current" ] && [ "$sha" = "$current_sha" ]; then
             echo "cask is already on $version"
             exit 0
           fi
 
-          gh release download "$tag" --repo "$SOURCE" --pattern "Tunnels-$tag.zip" --output app.zip
-          sha="$(sha256sum app.zip | cut -d' ' -f1)"
           sed -i \
             -e "s/^  version \".*\"$/  version \"$version\"/" \
             -e "s/^  sha256 \".*\"$/  sha256 \"$sha\"/" \
@@ -57,4 +60,4 @@ jobs:
             -f sha="$(git rev-parse "HEAD:$CASK")" \
             -f branch="$GITHUB_REF_NAME" \
             --silent
-          echo "cask bumped from $current to $version"
+          echo "cask set to $version ($sha), was $current"
