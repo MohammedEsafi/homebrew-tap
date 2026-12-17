@@ -1,6 +1,6 @@
 cask "tunnels" do
-  version "0.2.0"
-  sha256 "969f533d8237471db73defec00b2c4c757f01c3b42db0804f0b814aa36c25860"
+  version "0.3.0"
+  sha256 "fa2e1475ff23e7613a3e49fb4e6bbc1e48db386cd9e7c98205d1fe9e4fb37aef"
 
   url "https://github.com/MohammedEsafi/tunnels/releases/download/v#{version}/Tunnels-v#{version}.zip"
   name "Tunnels"
