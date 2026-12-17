@@ -1,0 +1,60 @@
+name: Update casks
+
+# Keeps Casks/tunnels.rb on the latest Tunnels release. The release workflow
+# in MohammedEsafi/tunnels sends the dispatch; the schedule catches a release
+# whose dispatch did not arrive.
+on:
+  repository_dispatch:
+    types: [tunnels-release]
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: update-casks
+
+jobs:
+  tunnels:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE: MohammedEsafi/tunnels
+      CASK: Casks/tunnels.rb
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Bump the cask to the latest release
+        run: |
+          set -euo pipefail
+          tag="$(gh release view --repo "$SOURCE" --json tagName --jq .tagName)"
+          version="${tag#v}"
+          # The version goes into a Ruby file: accept nothing but digits and dots.
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "unexpected release tag: $tag" >&2
+            exit 1
+          fi
+          current="$(sed -n 's/^  version "\(.*\)"$/\1/p' "$CASK")"
+          if [ "$version" = "$current" ]; then
+            echo "cask is already on $version"
+            exit 0
+          fi
+
+          gh release download "$tag" --repo "$SOURCE" --pattern "Tunnels-$tag.zip" --output app.zip
+          sha="$(sha256sum app.zip | cut -d' ' -f1)"
+          sed -i \
+            -e "s/^  version \".*\"$/  version \"$version\"/" \
+            -e "s/^  sha256 \".*\"$/  sha256 \"$sha\"/" \
+            "$CASK"
+          grep -q "version \"$version\"" "$CASK"
+          grep -q "sha256 \"$sha\"" "$CASK"
+
+          # Commit through the API so GitHub signs the commit.
+          gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/$CASK" \
+            -f message="chore: tunnels $version" \
+            -f content="$(base64 -w0 "$CASK")" \
+            -f sha="$(git rev-parse "HEAD:$CASK")" \
+            -f branch="$GITHUB_REF_NAME" \
+            --silent
+          echo "cask bumped from $current to $version"
